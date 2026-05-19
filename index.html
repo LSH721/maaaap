@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>맛있는 지도</title>
+
+<style>
+body {
+  margin: 0;
+  display: flex;
+  height: 100vh;
+  font-family: Arial;
+}
+
+#sidebar {
+  width: 30%;
+  padding: 15px;
+  border-right: 1px solid #ddd;
+  overflow-y: auto;
+}
+
+#map {
+  width: 70%;
+  height: 100%;
+}
+
+/* 리스트 */
+.place-item {
+  padding: 10px;
+  border-bottom: 1px solid #eee;
+  cursor: pointer;
+}
+.place-item:hover {
+  background: #f9f9f9;
+}
+
+/* 이모지 마커 */
+.emoji-marker {
+  font-size: 30px;
+  cursor: pointer;
+}
+
+/* 귀여운 말풍선 */
+.custom-overlay {
+  background: pink;
+  padding: 10px;
+  border-radius: 15px;
+  border: 2px dotted white;
+  font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="sidebar">
+  <h2>🍰 맛있는 지도</h2>
+
+  <input id="keyword" placeholder="음식 입력">
+  <button onclick="searchPlaces()">검색</button>
+
+  <div>
+    <button onclick="searchCategory('버터떡')">🧈 버터떡</button>
+    <button onclick="searchCategory('토마토빙수')">🍅 토마토빙수</button>
+    <button onclick="searchCategory('두쫀쿠')">🍞 두쫀쿠</button>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<div id="map"></div>
+
+<!-- 🔥 여기 키 바뀐 부분 -->
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=16a17d74251f67d58f035365a8e3a0d6&libraries=services&autoload=false"></script>
+
+<script>
+let map, ps;
+let markers = [];
+let overlays = [];
+
+// 지도 초기화
+function initMap(lat, lng) {
+  map = new kakao.maps.Map(document.getElementById('map'), {
+    center: new kakao.maps.LatLng(lat, lng),
+    level: 5
+  });
+
+  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+
+  ps = new kakao.maps.services.Places();
+
+  // 내 위치 (사람 이모지)
+  new kakao.maps.CustomOverlay({
+    position: new kakao.maps.LatLng(lat, lng),
+    content: '<div class="emoji-marker">🧍‍♀️</div>'
+  }).setMap(map);
+}
+
+// 현재 위치
+function getLocation() {
+  navigator.geolocation.getCurrentPosition(pos => {
+    initMap(pos.coords.latitude, pos.coords.longitude);
+  }, () => {
+    initMap(37.5665, 126.9780);
+  });
+}
+
+// 검색
+function searchPlaces() {
+  const keyword = document.getElementById('keyword').value;
+  if (!keyword.trim()) return alert("음식 이름 입력해줘!");
+  ps.keywordSearch(keyword, displayPlaces);
+}
+
+// 카테고리
+function searchCategory(keyword) {
+  document.getElementById('keyword').value = keyword;
+  searchPlaces();
+}
+
+// 결과 표시
+function displayPlaces(data, status) {
+  if (status !== kakao.maps.services.Status.OK) return;
+
+  const results = document.getElementById('results');
+  results.innerHTML = '';
+
+  // 기존 제거
+  markers.forEach(m => m.setMap(null));
+  overlays.forEach(o => o.setMap(null));
+  markers = [];
+  overlays = [];
+
+  data.forEach(place => {
+
+    // 리스트
+    const div = document.createElement('div');
+    div.className = 'place-item';
+    div.innerHTML = `<b>${place.place_name}</b><br>${place.address_name}`;
+    div.onclick = () => {
+      map.setCenter(new kakao.maps.LatLng(place.y, place.x));
+    };
+    results.appendChild(div);
+
+    // 이모지 결정
+    let emoji = "🍽️";
+    if (place.place_name.includes("버터")) emoji = "🧈";
+    if (place.place_name.includes("토마토")) emoji = "🍅";
+    if (place.place_name.includes("두쫀쿠")) emoji = "🍞";
+
+    // 이모지 마커
+    const marker = new kakao.maps.CustomOverlay({
+      position: new kakao.maps.LatLng(place.y, place.x),
+      content: `<div class="emoji-marker">${emoji}</div>`
+    });
+
+    marker.setMap(map);
+
+    // 말풍선
+    const overlay = new kakao.maps.CustomOverlay({
+      content: `
+        <div class="custom-overlay">
+          🍰 ${place.place_name}<br>
+          📍 ${place.address_name}
+        </div>
+      `,
+      position: marker.getPosition(),
+      yAnchor: 1
+    });
+
+    // 클릭 이벤트
+    marker.getContent().onclick = () => {
+      overlays.forEach(o => o.setMap(null));
+      overlay.setMap(map);
+    };
+
+    markers.push(marker);
+    overlays.push(overlay);
+  });
+}
+
+// 로드 후 실행
+kakao.maps.load(() => {
+  getLocation();
+});
+</script>
+
+</body>
+</html>
